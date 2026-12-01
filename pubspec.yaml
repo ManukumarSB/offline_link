@@ -1,0 +1,28 @@
+name: offline_link
+description: Connect nearby phones with no internet over Wi-Fi Aware, the local network or Bluetooth LE, behind one API. Works on iPhone and Android.
+version: 0.1.0
+homepage: https://github.com/ManukumarSB/offline_link
+repository: https://github.com/ManukumarSB/offline_link
+issue_tracker: https://github.com/ManukumarSB/offline_link/issues
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.manukumarsb.offline_link
+        pluginClass: OfflineLinkPlugin
+      ios:
+        pluginClass: OfflineLinkPlugin

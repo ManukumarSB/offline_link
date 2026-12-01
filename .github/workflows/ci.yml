@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: flutter ${{ matrix.channel }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Oldest supported + current stable. Keep `min` in sync with pubspec.
+        include:
+          - channel: min
+            version: '3.32.0'
+          - channel: stable
+            version: ''
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.version }}
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed .
+        if: matrix.channel == 'stable'
+      - run: flutter analyze
+      - run: flutter test
+      - name: test against lowest dependency versions
+        run: flutter pub downgrade && flutter test
+        if: matrix.channel == 'min'
+      # Newer Flutter sometimes rewrites tracked files (analysis_options,
+      # lockfiles); show what, so the dry-run's "modified files" is explainable.
+      - name: show files the toolchain changed
+        run: git status --short && git diff
+        if: matrix.channel == 'stable'
+      - run: flutter pub publish --dry-run
+        if: matrix.channel == 'stable'
