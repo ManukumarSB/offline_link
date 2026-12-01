@@ -83,6 +83,21 @@ void main() {
     expect(b.currentPeers, isEmpty);
   });
 
+  test('a stale endpoint expiring does not drop the peer', () async {
+    final ble = FakeTransport(Transport.ble, air);
+    final b = phone('bbbbbbbb', 'Bob', transports: [ble]);
+    ble
+      ..inject(const Sighting(endpoint: 'old', id: 'aaaaaaaa'))
+      ..inject(const Sighting(endpoint: 'new', id: 'aaaaaaaa'))
+      ..inject(const Sighting(endpoint: 'old', id: 'aaaaaaaa', lost: true));
+    await pumpEventQueue();
+    expect(b.currentPeers.single.transports, {Transport.ble});
+
+    ble.inject(const Sighting(endpoint: 'new', id: 'aaaaaaaa', lost: true));
+    await pumpEventQueue();
+    expect(b.currentPeers, isEmpty);
+  });
+
   test(
     'connects over the preferred transport and exchanges messages',
     () async {
@@ -250,6 +265,33 @@ void main() {
     expect((await opening).peer.name, 'Bob');
     unawaited(toUs.close());
     unawaited(fromUs.close());
+  });
+
+  test('done fires after a paused listener cancels', () async {
+    final toUs = StreamController<List<int>>();
+    const me = LocalInfo(id: 'aaaaaaaa', name: 'Alice', service: 'chat');
+    final opening = openConnection(
+      ByteChannel(input: toUs.stream, write: (_) async {}, close: () async {}),
+      Transport.ble,
+      me,
+    );
+    final hello = jsonEncode({
+      'p': 'offline_link',
+      'v': 1,
+      'id': 'bbbbbbbb',
+      'name': 'Bob',
+      'service': 'chat',
+    });
+    toUs.add(encodeFrame(utf8.encode(hello)));
+    final conn = await opening;
+
+    // Cancelling while paused (as StreamIterator does between moveNext
+    // calls) must not leave the link paused.
+    final listener = conn.messages.listen(null)..pause();
+    await pumpEventQueue();
+    await listener.cancel();
+    unawaited(toUs.close());
+    await conn.done.timeout(const Duration(seconds: 1));
   });
 
   test('rejects service names Bonjour would refuse', () {

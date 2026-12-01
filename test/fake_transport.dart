@@ -109,6 +109,9 @@ class FakeTransport implements LinkTransport {
       ..addAll(now.keys);
   }
 
+  /// Pushes a raw sighting, for cases discovery alone can't produce.
+  void inject(Sighting s) => _sightings.add(s);
+
   @override
   Future<ByteChannel> connect(String endpoint) async {
     if (failConnect) throw StateError('${kind.name} connect failed');

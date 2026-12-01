@@ -94,6 +94,10 @@ class PeerConnection {
   Stream<Uint8List> get messages => _messages.stream;
 
   /// Completes when the connection closes, from either side.
+  ///
+  /// Pausing [messages] pauses reading from the link, so while you hold a
+  /// paused subscription the close waits behind it. Cancel the subscription
+  /// (or never listen) and `done` still fires.
   Future<void> get done => _done;
 
   /// Whether [close] was called or the peer went away.
@@ -182,12 +186,19 @@ Future<PeerConnection> openConnection(
           if (!messages.isClosed) messages.close();
         },
       );
-  // No onCancel: if the app stops listening (say, after messages.first) we
-  // keep reading so `done` still fires when the peer goes away. Frames that
-  // arrive after that are dropped by the cancelled controller.
+  // If the app stops listening (say, after messages.first) we keep reading,
+  // so `done` still fires when the peer goes away. Frames that arrive after
+  // that are dropped by the cancelled controller.
   messages
     ..onPause = sub.pause
-    ..onResume = sub.resume;
+    ..onResume = sub.resume
+    // A listener that cancels while paused never resumes us; undo its
+    // pauses or the link would stay paused and `done` would never fire.
+    ..onCancel = () {
+      while (sub.isPaused) {
+        sub.resume();
+      }
+    };
 
   final mine = jsonEncode({
     'p': _protocol,

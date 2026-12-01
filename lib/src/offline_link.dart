@@ -220,7 +220,9 @@ class OfflineLink {
     if (s.id == _me.id) return;
     if (s.lost) {
       final state = _peers[s.id];
-      if (state == null) return;
+      // A peer can reappear under a new endpoint (Android rotates its BLE
+      // address) before the old one expires; only drop the one that's gone.
+      if (state == null || state.endpoints[kind] != s.endpoint) return;
       state.endpoints.remove(kind);
       if (state.endpoints.isEmpty) _peers.remove(s.id);
     } else {
