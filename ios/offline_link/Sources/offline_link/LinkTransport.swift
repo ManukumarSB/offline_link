@@ -8,6 +8,8 @@ typealias Emit = ([String: Any?]) -> Void
 protocol LinkTransport: AnyObject {
   var name: String { get }
   func support() -> [String: Any?]
+  /// Like support(), for transports that only learn their state from a callback.
+  func checkSupport(_ result: @escaping FlutterResult)
   func requestPermission(_ result: @escaping FlutterResult)
   func advertise(_ args: [String: Any], _ result: @escaping FlutterResult)
   func stopAdvertising()
@@ -19,6 +21,10 @@ protocol LinkTransport: AnyObject {
 }
 
 extension LinkTransport {
+  func checkSupport(_ result: @escaping FlutterResult) {
+    result(support())
+  }
+
   // iOS asks for local network and Bluetooth access itself, the first time
   // the app uses them, so most transports just report where they stand.
   func requestPermission(_ result: @escaping FlutterResult) {
@@ -62,22 +68,31 @@ final class AwareTransport: LinkTransport {
   }
 }
 
-/// Placeholder until the CoreBluetooth transport lands.
-// TODO: CBPeripheralManager + CBCentralManager with the same UUIDs as Android.
-final class BleTransport: LinkTransport {
-  let name = "ble"
+/// One open byte pipe that native code bridges to Dart.
+protocol Pipe: AnyObject {
+  func write(_ bytes: Data, _ result: @escaping FlutterResult)
+  func close()
+}
 
-  func support() -> [String: Any?] {
-    status("unsupported", "Bluetooth LE isn't implemented yet")
+/// Every open pipe, so send/close calls from Dart find theirs by id.
+enum Pipes {
+  private static var nextId = 1
+  private static var open: [Int: Pipe] = [:]
+
+  static func newId() -> Int {
+    defer { nextId += 1 }
+    return nextId
   }
 
-  func advertise(_ args: [String: Any], _ result: @escaping FlutterResult) { notYet(result) }
-  func stopAdvertising() {}
-  func startDiscovery(_ args: [String: Any], _ result: @escaping FlutterResult) { notYet(result) }
-  func stopDiscovery() {}
-  func dispose() {}
+  static func add(_ id: Int, _ pipe: Pipe) { open[id] = pipe }
 
-  private func notYet(_ result: FlutterResult) {
-    result(FlutterError(code: "unsupported", message: "Bluetooth LE isn't implemented yet", details: nil))
+  @discardableResult
+  static func remove(_ id: Int) -> Pipe? { open.removeValue(forKey: id) }
+
+  static func get(_ id: Int) -> Pipe? { open[id] }
+
+  static func closeAll() {
+    open.values.forEach { $0.close() }
+    open.removeAll()
   }
 }

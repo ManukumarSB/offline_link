@@ -35,7 +35,7 @@ class OfflineLinkPlugin :
     transports = listOf(
       AwareTransport(context, emit),
       LanTransport(context, emit),
-      BleTransport(),
+      BleTransport(context, emit),
     ).associateBy { it.name }
     methods = MethodChannel(binding.binaryMessenger, "dev.manukumarsb.offline_link")
     methods.setMethodCallHandler(this)

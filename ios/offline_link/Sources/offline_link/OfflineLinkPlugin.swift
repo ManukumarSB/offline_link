@@ -8,7 +8,7 @@ public class OfflineLinkPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     let emit: Emit = { [weak self] event in
       DispatchQueue.main.async { self?.sink?(event) }
     }
-    let all: [LinkTransport] = [AwareTransport(), LanTransport(emit: emit), BleTransport()]
+    let all: [LinkTransport] = [AwareTransport(), LanTransport(emit: emit), BleTransport(emit: emit)]
     return Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
   }()
 
@@ -30,7 +30,7 @@ public class OfflineLinkPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     }
     switch call.method {
     case "support":
-      result(transport.support())
+      transport.checkSupport(result)
     case "requestPermission":
       transport.requestPermission(result)
     case "advertise":
@@ -47,9 +47,19 @@ public class OfflineLinkPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       transport.connect(args["endpoint"] as? String ?? "", result)
     case "resolve":
       transport.resolve(args["endpoint"] as? String ?? "", result)
-    case "send", "close":
-      // No iOS transport bridges bytes natively yet; LAN uses Dart sockets.
-      result(FlutterError(code: "closed", message: "Connection is closed", details: nil))
+    case "send":
+      guard let id = args["channel"] as? Int, let pipe = Pipes.get(id),
+        let bytes = args["bytes"] as? FlutterStandardTypedData
+      else {
+        result(FlutterError(code: "closed", message: "Connection is closed", details: nil))
+        return
+      }
+      pipe.write(bytes.data, result)
+    case "close":
+      if let id = args["channel"] as? Int {
+        Pipes.remove(id)?.close()
+      }
+      result(nil)
     case "dispose":
       transport.dispose()
       result(nil)
@@ -72,5 +82,6 @@ public class OfflineLinkPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
 
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
     transports.values.forEach { $0.dispose() }
+    Pipes.closeAll()
   }
 }
