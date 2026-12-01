@@ -1,8 +1,7 @@
+/// Connect nearby phones with no internet over Wi-Fi Aware, the local
+/// network or Bluetooth LE, behind one API.
+library;
 
-import 'offline_link_platform_interface.dart';
-
-class OfflineLink {
-  Future<String?> getPlatformVersion() {
-    return OfflineLinkPlatform.instance.getPlatformVersion();
-  }
-}
+export 'src/connection.dart' show OfflineLinkException, Peer, PeerConnection;
+export 'src/offline_link.dart' show OfflineLink;
+export 'src/transport.dart' show Transport, TransportStatus, TransportSupport;
