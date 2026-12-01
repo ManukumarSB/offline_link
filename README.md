@@ -9,9 +9,10 @@ sockets per platform, and the existing plugins can't link an iPhone to an
 Android phone.
 
 > **Status: in development, not on pub.dev yet.** The local network transport
-> works and is tested on Android and iOS. Wi-Fi Aware on Android is written
-> but hasn't been tested on real hardware yet. Bluetooth LE and Wi-Fi Aware on
-> iPhone are next. See [what works today](#what-works-today).
+> works and is tested on Android and iOS. Bluetooth LE works between Android
+> devices (tested on two emulators); the iPhone side is written but untested.
+> Wi-Fi Aware on Android is written but hasn't been tested on real hardware.
+> Wi-Fi Aware on iPhone is next. See [what works today](#what-works-today).
 
 ## What works today
 
@@ -19,7 +20,7 @@ Android phone.
 |---|---|---|---|
 | Local network (`Transport.lan`) | ✅ | ✅ | Same Wi-Fi or hotspot. iPhone ↔ Android works. Tested on emulator and simulator. |
 | Wi-Fi Aware (`Transport.aware`) | 🧪 written, untested on hardware | ⏳ planned (iOS 26+) | Direct phone-to-phone Wi-Fi, no router. Android 10+ on supported phones. |
-| Bluetooth LE (`Transport.ble`) | ⏳ planned | ⏳ planned | Slow, but works between almost any two phones. |
+| Bluetooth LE (`Transport.ble`) | ✅ tested on two emulators | 🧪 written, untested on hardware | Slow (tens of KB/s on real radios) but works between almost any two phones, iPhone ↔ Android included. Foreground only. |
 
 Transports that aren't available report it through `support()` with a reason,
 so your UI can show the options honestly.
@@ -88,11 +89,15 @@ Add to `ios/Runner/Info.plist`, using your own service name:
 <array>
   <string>_parkassist._tcp</string>
 </array>
+<!-- Only if you use Transport.ble -->
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Find and connect to nearby phones when there's no Wi-Fi.</string>
 ```
 
 iOS shows the local network prompt the first time the app advertises or
 browses. There's no API to check whether the user allowed it; if they didn't,
-discovery just never finds anyone.
+discovery just never finds anyone. The Bluetooth prompt appears when you call
+`requestPermissions()`, and `support()` reports the answer.
 
 ### Android
 
@@ -115,14 +120,16 @@ app needs location on newer Android too, declare it in your own manifest with
   Right now the passphrase is derived from the service name, so it keeps out
   strangers' radios but not someone who knows your service name. A way to pass
   your own is on the list.
-- **Local network** traffic is plain TCP in 0.1. Anyone on the same network can
-  read it. Encrypt sensitive data yourself until built-in encryption lands.
+- **Local network** traffic is plain TCP in 0.1, and **Bluetooth LE** links
+  are unpaired and unencrypted. Anyone nearby with the right tools can read
+  them. Encrypt sensitive data yourself until built-in encryption lands.
 - Every connection starts with a small hello frame. Peers that use a different
   service name, or don't speak the protocol, are dropped.
 - The plugin collects nothing and talks to no server. The iOS privacy manifest
   declares no tracking and no data collection.
 - It only uses the operating system's own APIs (Android `WifiAwareManager` and
-  `NsdManager`, Apple's Network framework and `dns_sd`). There's no Google Play
+  `NsdManager`, Android and Apple Bluetooth LE, Apple's Network framework
+  and `dns_sd`). There's no Google Play
   Services dependency, so it also works on Android phones without Google.
 
 ## Limitations
@@ -135,13 +142,17 @@ app needs location on newer Android too, declare it in your own manifest with
 - On iOS, the local network transport resolves a peer by briefly connecting to
   it, so the other phone sees one extra connection that closes straight away.
   The plugin ignores it.
+- Bluetooth LE only works while the app is in the foreground, and a peer
+  is reported lost about 15 seconds after it stops being heard.
 - Android, iOS only. No web or desktop.
 
 ## Contributing
 
 Issues and PRs are welcome. Please run `flutter analyze` and `flutter test`
 before opening a PR. `example/integration_test/lan_test.dart` runs the real
-local network transport on one emulator or simulator.
+local network transport on one emulator or simulator, and
+`example/integration_test/ble_pair_test.dart` runs Bluetooth LE across two
+devices (two Android emulators work; see the comment at the top).
 
 Wi-Fi Aware™ is a trademark of Wi-Fi Alliance. The Bluetooth® word mark is
 owned by Bluetooth SIG, Inc. This project isn't affiliated with either.
