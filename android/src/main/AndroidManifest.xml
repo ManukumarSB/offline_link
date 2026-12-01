@@ -1,3 +1,40 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="dev.manukumarsb.offline_link">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- LAN: plain sockets plus NSD (Bonjour). None of these prompt the user. -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+  <!-- Wi-Fi Aware. Android 13+ has a dedicated permission that doesn't imply
+       location; older versions only offer fine location. -->
+  <uses-permission
+    android:name="android.permission.NEARBY_WIFI_DEVICES"
+    android:usesPermissionFlags="neverForLocation" />
+  <uses-permission
+    android:name="android.permission.ACCESS_FINE_LOCATION"
+    android:maxSdkVersion="32" />
+
+  <!-- Bluetooth LE. Android 12+ split it into scan/advertise/connect. -->
+  <uses-permission
+    android:name="android.permission.BLUETOOTH"
+    android:maxSdkVersion="30" />
+  <uses-permission
+    android:name="android.permission.BLUETOOTH_ADMIN"
+    android:maxSdkVersion="30" />
+  <uses-permission
+    android:name="android.permission.BLUETOOTH_SCAN"
+    android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+  <!-- Optional, so apps still install on phones without the hardware;
+       support() reports it as unsupported instead. -->
+  <uses-feature
+    android:name="android.hardware.wifi.aware"
+    android:required="false" />
+  <uses-feature
+    android:name="android.hardware.bluetooth_le"
+    android:required="false" />
 </manifest>

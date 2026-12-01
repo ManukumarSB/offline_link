@@ -27,6 +27,12 @@ class NativeTransport implements LinkTransport {
   // bytes for a pipe we haven't opened yet wait here.
   final Map<int, List<List<int>>> _early = {};
 
+  // Lost events only carry the endpoint, so remember whose it was.
+  final Map<String, String> _idsByEndpoint = {};
+
+  // Pipes Dart closed itself; the native 'closed' echo for them is expected.
+  final Set<int> _closedByUs = {};
+
   @override
   Stream<Sighting> get sightings => _sightings.stream;
 
@@ -52,7 +58,10 @@ class NativeTransport implements LinkTransport {
       _native.call<void>('startDiscovery', kind, _args(me));
 
   @override
-  Future<void> stopDiscovery() => _native.call<void>('stopDiscovery', kind);
+  Future<void> stopDiscovery() async {
+    await _native.call<void>('stopDiscovery', kind);
+    _idsByEndpoint.clear();
+  }
 
   @override
   Future<ByteChannel> connect(String endpoint) async {
@@ -83,13 +92,17 @@ class NativeTransport implements LinkTransport {
   void _onEvent(Map<Object?, Object?> e) {
     if (e['transport'] != kind.name) return;
     switch (e['event']) {
-      case 'found' || 'lost':
-        final s = parseInfo(
-          e['endpoint']! as String,
-          e['info'] as String?,
-          lost: e['event'] == 'lost',
-        );
-        if (s != null) _sightings.add(s);
+      case 'found':
+        final s = parseInfo(e['endpoint']! as String, e['info'] as String?);
+        if (s == null) return;
+        _idsByEndpoint[s.endpoint] = s.id;
+        _sightings.add(s);
+      case 'lost':
+        final endpoint = e['endpoint']! as String;
+        final id = _idsByEndpoint.remove(endpoint);
+        if (id != null) {
+          _sightings.add(Sighting(endpoint: endpoint, id: id, lost: true));
+        }
       case 'incoming':
         _incoming.add(_open(e['channel']! as int));
       case 'data':
@@ -104,6 +117,7 @@ class NativeTransport implements LinkTransport {
         }
       case 'closed':
         final id = e['channel']! as int;
+        if (_closedByUs.remove(id)) return;
         final error = e['error'] as String?;
         final pipe = _pipes.remove(id);
         if (pipe == null) {
@@ -140,6 +154,7 @@ class NativeTransport implements LinkTransport {
       }),
       close: () async {
         final open = _pipes.remove(id);
+        if (open != null) _closedByUs.add(id);
         await _native.call<void>('close', kind, {'channel': id});
         await open?.close();
       },
