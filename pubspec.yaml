@@ -26,3 +26,10 @@ flutter:
         pluginClass: OfflineLinkPlugin
       ios:
         pluginClass: OfflineLinkPlugin
+
+topics:
+  - networking
+  - peer-to-peer
+  - offline
+  - wifi
+  - bluetooth
