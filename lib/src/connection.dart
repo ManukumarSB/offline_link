@@ -148,7 +148,10 @@ Future<PeerConnection> openConnection(
     }
   }
 
+  // cast(): a Socket is a Stream<Uint8List>, which passes as
+  // Stream<List<int>> statically but fails transform()'s runtime check.
   sub = channel.input
+      .cast<List<int>>()
       .transform(const FrameDecoder())
       .listen(
         (frame) {
@@ -179,10 +182,12 @@ Future<PeerConnection> openConnection(
           if (!messages.isClosed) messages.close();
         },
       );
+  // No onCancel: if the app stops listening (say, after messages.first) we
+  // keep reading so `done` still fires when the peer goes away. Frames that
+  // arrive after that are dropped by the cancelled controller.
   messages
     ..onPause = sub.pause
-    ..onResume = sub.resume
-    ..onCancel = sub.cancel;
+    ..onResume = sub.resume;
 
   final mine = jsonEncode({
     'p': _protocol,

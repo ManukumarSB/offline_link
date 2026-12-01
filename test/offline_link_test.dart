@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offline_link/offline_link.dart';
+import 'package:offline_link/src/connection.dart';
+import 'package:offline_link/src/framing.dart';
+import 'package:offline_link/src/link_transport.dart';
 
 import 'fake_transport.dart';
 
@@ -213,10 +217,39 @@ void main() {
 
     final conn = await b.connect(b.currentPeers.single);
     final server = await incoming;
+    // Listening and then stopping must not stop us noticing the close.
+    await server.sendText('bye');
+    await conn.messages.first;
     await server.close();
     await conn.done.timeout(const Duration(seconds: 1));
     expect(conn.isClosed, isTrue);
     expect(() => conn.sendText('x'), throwsA(isA<OfflineLinkException>()));
+  });
+
+  test('handshakes over a Stream<Uint8List>, like a Socket', () async {
+    final toUs = StreamController<Uint8List>();
+    final fromUs = StreamController<List<int>>();
+    const me = LocalInfo(id: 'aaaaaaaa', name: 'Alice', service: 'chat');
+    final opening = openConnection(
+      ByteChannel(
+        input: toUs.stream,
+        write: (b) async => fromUs.add(b),
+        close: () async {},
+      ),
+      Transport.lan,
+      me,
+    );
+    final hello = jsonEncode({
+      'p': 'offline_link',
+      'v': 1,
+      'id': 'bbbbbbbb',
+      'name': 'Bob',
+      'service': 'chat',
+    });
+    toUs.add(encodeFrame(utf8.encode(hello)));
+    expect((await opening).peer.name, 'Bob');
+    unawaited(toUs.close());
+    unawaited(fromUs.close());
   });
 
   test('rejects service names Bonjour would refuse', () {
