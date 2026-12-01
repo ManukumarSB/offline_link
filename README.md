@@ -1,5 +1,8 @@
 # offline_link
 
+[![pub package](https://img.shields.io/pub/v/offline_link.svg)](https://pub.dev/packages/offline_link)
+[![ci](https://github.com/ManukumarSB/offline_link/actions/workflows/ci.yml/badge.svg)](https://github.com/ManukumarSB/offline_link/actions/workflows/ci.yml)
+
 Find nearby phones and send them messages with no internet, over Wi-Fi Aware,
 the local network or Bluetooth LE, through one API.
 
@@ -8,31 +11,21 @@ signal, a parking lot with no router) ends up hand-rolling discovery and
 sockets per platform, and the existing plugins can't link an iPhone to an
 Android phone.
 
-> **Status: in development, not on pub.dev yet.** The local network transport
-> works and is tested on Android and iOS. Bluetooth LE works between Android
-> devices (tested on two emulators); the iPhone side is written but untested.
-> Wi-Fi Aware on Android is written but hasn't been tested on real hardware.
-> Wi-Fi Aware on iPhone is next. See [what works today](#what-works-today).
-
-## What works today
+## Platform support
 
 | Transport | Android | iOS | Notes |
 |---|---|---|---|
-| Local network (`Transport.lan`) | ✅ | ✅ | Same Wi-Fi or hotspot. iPhone ↔ Android works. Tested on emulator and simulator. |
-| Wi-Fi Aware (`Transport.aware`) | 🧪 written, untested on hardware | ⏳ planned (iOS 26+) | Direct phone-to-phone Wi-Fi, no router. Android 10+ on supported phones. |
-| Bluetooth LE (`Transport.ble`) | ✅ tested on two emulators | 🧪 written, untested on hardware | Slow (tens of KB/s on real radios) but works between almost any two phones, iPhone ↔ Android included. Foreground only. |
+| Local network (`Transport.lan`) | ✅ | ✅ | Same Wi-Fi or hotspot. iPhone ↔ Android works. |
+| Wi-Fi Aware (`Transport.aware`) | Experimental | Not yet (planned for iOS 26+) | Direct phone-to-phone Wi-Fi, no router. Android 10+ on supported phones. |
+| Bluetooth LE (`Transport.ble`) | ✅ | Experimental | Slow (tens of KB/s) but works between almost any two phones. Foreground only. |
 
 Transports that aren't available report it through `support()` with a reason,
 so your UI can show the options honestly.
 
 ## Install
 
-Not published yet. To try it, depend on the repo:
-
-```yaml
-dependencies:
-  offline_link:
-    git: https://github.com/ManukumarSB/offline_link
+```sh
+flutter pub add offline_link
 ```
 
 ## Usage
@@ -134,8 +127,6 @@ app needs location on newer Android too, declare it in your own manifest with
 
 ## Limitations
 
-- Not on pub.dev until Wi-Fi Aware and Bluetooth LE have been tested on real
-  phones.
 - Wi-Fi Aware needs Android 10+ and hardware support (most Pixels and recent
   Samsung flagships; check `support()`). Most phones can't keep a Wi-Fi Aware
   link and a hotspot up at the same time.
